@@ -32,6 +32,7 @@ func (p *signaturePoint) Bytes() [48]byte { return [48]byte(p.affine.Compress())
 func (p *keyPoint) Bytes() [96]byte       { return [96]byte(p.affine.Compress()) }
 
 func aggregate(entries []entry, weights [][16]byte) (signaturePoint, keyPoint, error) {
+	// Mithril uses the original key and signature directly when a single signer supplies the proof.
 	if len(entries) == 1 {
 		return entries[0].sigma, entries[0].key, nil
 	}
@@ -43,9 +44,11 @@ func aggregate(entries []entry, weights [][16]byte) (signaturePoint, keyPoint, e
 		sigs[i] = entries[i].sigma.affine
 		scalars = append(scalars, weights[i][:]...)
 	}
+	// Both weighted sums read one little-endian 128-bit coefficient per signer from the same buffer.
 	return signaturePoint{*sigs.Mult(scalars, 128).ToAffine()}, keyPoint{*keys.Mult(scalars, 128).ToAffine()}, nil
 }
 
 func checkPairing(sig signaturePoint, key keyPoint, msg []byte) bool {
+	// SigValidate checks the signature subgroup and rejects infinity before Verify validates the key and checks the pairing.
 	return sig.affine.SigValidate(true) && sig.affine.Verify(false, &key.affine, true, msg, nil)
 }
