@@ -95,9 +95,12 @@ func readJSON(d *json.Decoder, depth int) (any, error) {
 	return nil, errors.New("unexpected JSON value")
 }
 
-func decodeDocument(data []byte) (any, bool, error) {
+func (ver Verifier) decodeDocument(data []byte) (any, bool, error) {
 	if len(data) == 0 || len(data) > MaxEncodedBytes {
 		return nil, false, fmt.Errorf("%w: input length %d", ErrEncoding, len(data))
+	}
+	if err := ver.charge(InputBytes, uint64(len(data))); err != nil {
+		return nil, false, err
 	}
 	if data[0] == 1 {
 		v, err := readCBOR(data)
@@ -127,7 +130,10 @@ func readCBOR(data []byte) (any, error) {
 }
 
 // reader records the first field error. Decoders never publish a partial value.
-type reader struct{ err error }
+type reader struct {
+	err error
+	ver Verifier
+}
 
 func (r *reader) fail(msg string) {
 	if r.err == nil {
@@ -184,8 +190,15 @@ func (r *reader) bytes(v any, min, max int) []byte {
 	return b
 }
 func (r *reader) nested(v any) any {
+	if r.err != nil {
+		return nil
+	}
 	b := r.bytes(v, 2, MaxEncodedBytes)
 	if r.err != nil {
+		return nil
+	}
+	if err := r.ver.charge(NestedCBORBytes, uint64(len(b))); err != nil {
+		r.err = err
 		return nil
 	}
 	x, err := readCBOR(b)

@@ -24,3 +24,16 @@ return mithril.Verify(message, key, params, proof)
 ```
 
 The verification profile uses the 0.13.0 concatenation proof with the num-integer lottery and 64-bit signer indices. The pure-Go backend uses gnark-crypto. Messages have a 1 MiB limit. The caller supplies a positive quorum no larger than the number of lottery draws and a finite `PhiF` in (0, 1]. For deterministic results the Go verifier computes the binary64 logarithm with 256-bit intermediate precision. It checks membership and the aggregate signature before evaluating the lottery. The Go profile also requires lottery indices below `M` and signer indices to match membership positions, rejects positions outside the registry, stakes above the registered total, unused Merkle siblings and identity aggregate points. It does not authenticate a certificate chain or interpret the message.
+
+## Work accounting
+
+Use the same `Verifier{Charge: hook}` for both decode calls and `Verify` to meter a complete operation. A nil hook disables accounting. Each callback receives a kind and a count before the associated work starts. Returning an error stops the call. The returned error matches both `ErrBudget` and the caller's error with `errors.Is`. The caller owns the prices, running total and budget. The package functions use a zero-value verifier.
+
+| Stage | Charges in execution order |
+| --- | --- |
+| Decode | `InputBytes` once after the outer size check. `NestedCBORBytes` for each embedded CBOR document. `DecodePoint` once per signer signature and key, in that order. |
+| Quorum and membership | `IndexVisit` per claimed index. `MembershipHash` per leaf, implicit empty sibling or parent hash. |
+| Aggregate signature | `MessageBytes` for the message plus root. `AggregateSigner` for all contributing signers in one call, then one `Pairing` for the aggregate check. |
+| Lottery | One `PrepareLottery` per proof. Each claimed draw incurs `IndexVisit` and `LotteryDraw`. For a nontrivial lottery, `MessageBytes` counts the full hashed draw input, followed by one `TaylorWordSquares` charge per comparison step. |
+
+A Taylor step counts the square of the number of 64-bit words in the largest tracked numerator or denominator. The same encoded input follows the same trace on both BLS backends. JSON and CBOR can have different decoding costs. The checked-in trace digests cover every accepted and rejected reference case.
