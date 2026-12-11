@@ -5,11 +5,25 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { cgo: '0', tags: '', backend: pure-go, dependency: github.com/consensys/gnark-crypto/ecc/bls12-381 }
+          - { cgo: '1', tags: '', backend: gnark-with-cgo, dependency: github.com/consensys/gnark-crypto/ecc/bls12-381 }
+          - { cgo: '1', tags: mithril_blst, backend: blst, dependency: github.com/supranational/blst/bindings/go }
+    name: Test ${{ matrix.backend }}
+    env:
+      CGO_ENABLED: ${{ matrix.cgo }}
+      BUILD_TAGS: ${{ matrix.tags }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: go test ./...
+      - name: Check selected BLS dependency
         env:
-          CGO_ENABLED: '0'
+          BLS_DEPENDENCY: ${{ matrix.dependency }}
+        run: |
+          go list -tags "$BUILD_TAGS" -deps . > "$RUNNER_TEMP/mithril-deps"
+          grep -Fx "$BLS_DEPENDENCY" "$RUNNER_TEMP/mithril-deps"
+      - run: go test -tags "$BUILD_TAGS" ./...

@@ -37,3 +37,7 @@ Use the same `Verifier{Charge: hook}` for both decode calls and `Verify` to mete
 | Lottery | One `PrepareLottery` per proof. Each claimed draw incurs `IndexVisit` and `LotteryDraw`. For a nontrivial lottery, `MessageBytes` counts the full hashed draw input, followed by one `TaylorWordSquares` charge per comparison step. |
 
 A Taylor step counts the square of the number of 64-bit words in the largest tracked numerator or denominator. The same encoded input follows the same trace on both BLS backends. JSON and CBOR can have different decoding costs. The checked-in trace digests cover every accepted and rejected reference case.
+
+## Choosing the BLS backend
+
+The default build uses gnark-crypto with cgo enabled or disabled. Build with `CGO_ENABLED=1` and `-tags=mithril_blst` to select blst instead. The two builds use the same public API, Mithril protocol checks and work accounting.
