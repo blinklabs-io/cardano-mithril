@@ -1,0 +1,15 @@
+name: Rust compatibility vectors
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  regenerate:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Regenerate on the pinned target
+        working-directory: reference
+        run: |
+          rustup show active-toolchain
+          cargo run --locked --release --target aarch64-apple-darwin -- ../testdata/compatibility.json
+          git diff --exit-code -- ../testdata/compatibility.json
