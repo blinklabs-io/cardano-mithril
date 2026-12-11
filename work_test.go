@@ -105,6 +105,35 @@ func TestRefusalStopsAtBoundary(t *testing.T) {
 	}
 }
 
+func TestReaderStopsConvertingAfterRefusal(t *testing.T) {
+	r := reader{err: ErrBudget, ver: Verifier{Charge: func(Work, uint64) error {
+		t.Fatal("charged work after refusal")
+		return nil
+	}}}
+	var values any = []any{uint64(1), uint64(2)}
+	if r.object(map[string]any{"stake": uint64(1)}, "stake") != nil {
+		t.Error("returned an object after refusal")
+	}
+	if r.number(uint64(1)) != 0 || r.list(values, 1, 2) != nil {
+		t.Error("returned a field after refusal")
+	}
+	if r.bytes([]byte{1, 2}, 2, 2) != nil || r.bytes(values, 2, 2) != nil {
+		t.Error("returned bytes after refusal")
+	}
+	if r.indices(values, 2) != nil {
+		t.Error("converted signer indices after refusal")
+	}
+	if r.nested([]byte{1, 0xa0}) != nil || r.err != ErrBudget {
+		t.Errorf("expected the original refusal, got %v", r.err)
+	}
+	if allocs := testing.AllocsPerRun(10, func() {
+		r.indices(values, 2)
+		r.bytes(values, 2, 2)
+	}); allocs != 0 {
+		t.Errorf("allocated after refusal: %v allocations per run", allocs)
+	}
+}
+
 func TestExactBudget(t *testing.T) {
 	v := vectors(t)[0]
 	trace, _ := workTrace(t, v, false)
