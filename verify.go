@@ -53,6 +53,7 @@ func Verify(message []byte, key *AggregateVerificationKey, params Parameters, pr
 	if !membership(key, proof) {
 		return fmt.Errorf("%w: membership", ErrInvalidProof)
 	}
+	// Signers append the registry's Merkle root to bind the message to that stake distribution.
 	signed := make([]byte, 0, len(message)+32)
 	signed = append(signed, message...)
 	signed = append(signed, key.root[:]...)
@@ -94,7 +95,7 @@ func coefficients(entries []entry) [][16]byte {
 		b := entries[i].sigma.Bytes()
 		h.Write(b[:])
 	}
-	// Every index extends the same transcript, including the second signer.
+	// Each coefficient hashes the same ordered signatures followed by the signer's position in the proof.
 	prefix, _ := h.(encoding.BinaryMarshaler).MarshalBinary()
 	result := make([][16]byte, len(entries))
 	for i := range entries {
@@ -118,6 +119,7 @@ func membership(key *AggregateVerificationKey, proof *ConcatenationProof) bool {
 	}
 	nodes := make([]branchNode, len(proof.entries))
 	for i, e := range proof.entries {
+		// Each leaf commits to the signer's compressed G2 key and big-endian stake.
 		var leaf [104]byte
 		pk := e.key.Bytes()
 		copy(leaf[:], pk[:])
@@ -144,6 +146,7 @@ func membership(key *AggregateVerificationKey, proof *ConcatenationProof) bool {
 					i++
 					right = nodes[i].hash
 				case n.index+1 >= total:
+					// Mithril represents a missing right sibling with the hash of a single zero byte.
 					right = blake2b.Sum256([]byte{0})
 				default:
 					if len(siblings) == 0 {
