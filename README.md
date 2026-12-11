@@ -31,10 +31,10 @@ Use the same `Verifier{Charge: hook}` for both decode calls and `Verify` to mete
 
 | Stage | Charges in execution order |
 | --- | --- |
-| Decode | `InputBytes` once after the outer size check. `NestedCBORBytes` for each embedded CBOR document. `DecodePoint` once per signer signature and key, in that order. |
+| Decode | `InputBytes` once after the outer size check. CBOR adds `NestedCBORBytes` for each embedded document. For each signer, its CBOR documents are charged before `DecodePoint` for its signature and then its key. |
 | Quorum and membership | `IndexVisit` per claimed index. `MembershipHash` per leaf, implicit empty sibling or parent hash. |
 | Aggregate signature | `MessageBytes` for the message plus root. `AggregateSigner` for all contributing signers in one call, then one `Pairing` for the aggregate check. |
-| Lottery | One `PrepareLottery` per proof. Each claimed draw incurs `IndexVisit` and `LotteryDraw`. For a nontrivial lottery, `MessageBytes` counts the full hashed draw input, followed by one `TaylorWordSquares` charge per comparison step. |
+| Lottery | `PrepareLottery` once after the aggregate signature check succeeds. Each draw reached during lottery evaluation incurs `IndexVisit` and `LotteryDraw`. For a nontrivial lottery, `MessageBytes` counts the full hashed draw input, followed by one `TaylorWordSquares` charge per comparison step. |
 
 A Taylor step counts the square of the number of 64-bit words in the largest tracked numerator or denominator. The same encoded input follows the same trace on both BLS backends. JSON and CBOR can have different decoding costs. The checked-in trace digests cover every accepted and rejected reference case.
 

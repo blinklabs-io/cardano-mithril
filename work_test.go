@@ -80,14 +80,7 @@ func TestRefusalStopsAtBoundary(t *testing.T) {
 	for _, v := range vectors(t) {
 		for _, binary := range []bool{false, true} {
 			trace, _ := workTrace(t, v, binary)
-			var seen = map[Work]bool{}
-			for stop, c := range trace {
-				// Exercise every boundary for the shortest case and the first of
-				// each kind and final charge on every valid or rejected proof.
-				if v.Name != "single-signer" && seen[c.work] && stop != len(trace)-1 {
-					continue
-				}
-				seen[c.work] = true
+			for stop := range trace {
 				var got []charge
 				ver := Verifier{Charge: func(w Work, u uint64) error {
 					got = append(got, charge{w, u})
