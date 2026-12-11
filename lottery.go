@@ -15,6 +15,7 @@ func logOneMinusPhi(phi float64) *big.Rat {
 }
 
 func lotteryArgument(logPhi *big.Rat, stake, total uint64) *big.Rat {
+	// A signer with fraction w of the registered stake wins a draw with probability 1 - (1 - phi)^w.
 	ratio := new(big.Rat).SetFrac(new(big.Int).SetUint64(stake), new(big.Int).SetUint64(total))
 	return ratio.Neg(ratio.Mul(ratio, logPhi))
 }
@@ -41,6 +42,7 @@ func (ver Verifier) checkDraw(digest []byte, x *big.Rat) error {
 		sum.Add(sum, term)
 		term.Mul(term, x)
 		term.Quo(term, big.NewRat(n+1, 1))
+		// Mithril decides the draw once q lies outside the partial sum's margin of three times the next term.
 		bound := new(big.Rat).Mul(term, big.NewRat(3, 1))
 		if q.Cmp(new(big.Rat).Add(sum, bound)) > 0 {
 			return fmt.Errorf("%w: lottery", ErrInvalidProof)
