@@ -10,19 +10,24 @@ Each input is limited to 1 MiB, with up to 4,096 signers, 65,536 claimed lottery
 
 Authenticate the aggregate verification key and the protocol parameters from your trust anchor before calling `Verify`. Pass the exact message bytes signed by Mithril. The library appends the Merkle root internally.
 
+`K` is the quorum, the minimum number of distinct winning draws required across all signers. `M` is the number of available draws per signer. `PhiF` sets the probability of winning a single draw for a signer holding all the registered stake. The verifier requires `1 <= K <= M` and `0 < PhiF <= 1`.
+
 ```go
-key, err := mithril.DecodeAggregateVerificationKey(keyBytes)
-if err != nil {
-    return err
+func verifyProof(message, keyBytes, proofBytes []byte, quorum, drawsPerSigner uint64, phiF float64) error {
+	key, err := mithril.DecodeAggregateVerificationKey(keyBytes)
+	if err != nil {
+		return err
+	}
+	proof, err := mithril.DecodeConcatenationProof(proofBytes)
+	if err != nil {
+		return err
+	}
+	params := mithril.Parameters{K: quorum, M: drawsPerSigner, PhiF: phiF}
+	return mithril.Verify(message, key, params, proof)
 }
-proof, err := mithril.DecodeConcatenationProof(proofBytes)
-if err != nil {
-    return err
-}
-return mithril.Verify(message, key, params, proof)
 ```
 
-The verification profile uses the 0.13.0 concatenation proof with the num-integer lottery and 64-bit signer indices. The pure-Go backend uses gnark-crypto. Messages have a 1 MiB limit. The caller supplies a positive quorum no larger than the number of lottery draws and a finite `PhiF` in (0, 1]. For deterministic results the Go verifier computes the binary64 logarithm with 256-bit intermediate precision. It checks membership and the aggregate signature before evaluating the lottery. The Go profile also requires lottery indices below `M` and signer indices to match membership positions, rejects positions outside the registry, stakes above the registered total, unused Merkle siblings and identity aggregate points. It does not authenticate a certificate chain or interpret the message.
+The verification profile uses the 0.13.0 concatenation proof with the num-integer lottery and 64-bit signer indices. The pure-Go backend uses gnark-crypto. Messages have a 1 MiB limit. For deterministic results the Go verifier computes the binary64 logarithm with 256-bit intermediate precision. It checks membership and the aggregate signature before evaluating the lottery. The Go profile also requires lottery indices below `M` and signer indices to match membership positions, rejects positions outside the registry, stakes above the registered total, unused Merkle siblings and identity aggregate points. It does not authenticate a certificate chain or interpret the message.
 
 ## Work accounting
 
