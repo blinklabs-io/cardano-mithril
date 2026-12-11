@@ -8,9 +8,21 @@ jobs:
     strategy:
       matrix:
         include:
-          - { cgo: '0', tags: '', backend: pure-go, dependency: github.com/consensys/gnark-crypto/ecc/bls12-381 }
-          - { cgo: '1', tags: '', backend: gnark-with-cgo, dependency: github.com/consensys/gnark-crypto/ecc/bls12-381 }
-          - { cgo: '1', tags: mithril_blst, backend: blst, dependency: github.com/supranational/blst/bindings/go }
+          - backend: pure-go
+            cgo: '0'
+            tags: ''
+            dependency: github.com/consensys/gnark-crypto/ecc/bls12-381
+            excluded: github.com/supranational/blst
+          - backend: gnark-with-cgo
+            cgo: '1'
+            tags: ''
+            dependency: github.com/consensys/gnark-crypto/ecc/bls12-381
+            excluded: github.com/supranational/blst
+          - backend: blst
+            cgo: '1'
+            tags: mithril_blst
+            dependency: github.com/supranational/blst/bindings/go
+            excluded: github.com/consensys/gnark-crypto
     name: Test ${{ matrix.backend }}
     env:
       CGO_ENABLED: ${{ matrix.cgo }}
@@ -23,7 +35,12 @@ jobs:
       - name: Check selected BLS dependency
         env:
           BLS_DEPENDENCY: ${{ matrix.dependency }}
+          EXCLUDED_BLS_MODULE: ${{ matrix.excluded }}
         run: |
-          go list -tags "$BUILD_TAGS" -deps . > "$RUNNER_TEMP/mithril-deps"
-          grep -Fx "$BLS_DEPENDENCY" "$RUNNER_TEMP/mithril-deps"
+          go list -tags "$BUILD_TAGS" -deps -f '{{.ImportPath}} {{with .Module}}{{.Path}}{{end}}' . > "$RUNNER_TEMP/mithril-deps"
+          cut -d' ' -f1 "$RUNNER_TEMP/mithril-deps" | grep -Fx "$BLS_DEPENDENCY"
+          if cut -d' ' -f2 "$RUNNER_TEMP/mithril-deps" | grep -Fx "$EXCLUDED_BLS_MODULE" > /dev/null; then
+            echo "Unexpected BLS dependency: $EXCLUDED_BLS_MODULE" >&2
+            exit 1
+          fi
       - run: go test -tags "$BUILD_TAGS" ./...

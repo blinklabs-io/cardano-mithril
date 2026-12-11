@@ -41,4 +41,13 @@ func TestPointAcceptance(t *testing.T) {
 	if err := new(signaturePoint).decode(torsion); err == nil {
 		t.Fatal("accepted G1 point outside the prime-order subgroup")
 	}
+	// The deserialization_fails_not_in_G2 reference vector is on the twist but outside the prime-order subgroup.
+	g2, err := hex.DecodeString("8123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" +
+		"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := new(keyPoint).decode(g2); err == nil {
+		t.Fatal("accepted G2 point outside the prime-order subgroup")
+	}
 }
