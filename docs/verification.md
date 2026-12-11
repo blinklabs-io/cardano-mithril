@@ -13,6 +13,8 @@ Authenticate the aggregate verification key and the protocol parameters from you
 `K` is the quorum, the minimum number of distinct winning draws required across all signers. `M` is the number of available draws per signer. `PhiF` sets the probability of winning a single draw for a signer holding all the registered stake. The verifier requires `1 <= K <= M` and `0 < PhiF <= 1`.
 
 ```go
+import "github.com/blinklabs-io/cardano-mithril-stm"
+
 func verifyProof(message, keyBytes, proofBytes []byte, quorum, drawsPerSigner uint64, phiF float64) error {
 	key, err := mithril.DecodeAggregateVerificationKey(keyBytes)
 	if err != nil {
