@@ -36,7 +36,8 @@ func DecodeAggregateVerificationKey(data []byte) (*AggregateVerificationKey, err
 	mt := r.object(m["mt_commitment"], "root", "nr_leaves", "hasher")
 	k := AggregateVerificationKey{leaves: r.number(mt["nr_leaves"]), totalStake: r.number(m["total_stake"])}
 	copy(k.root[:], r.bytes(mt["root"], 32, 32))
-	if mt["hasher"] != nil || k.totalStake == 0 || k.leaves == 0 || k.leaves > 1<<63 {
+	// Merkle verification adds the leaf count to its next power of two in a uint64.
+	if mt["hasher"] != nil || k.totalStake == 0 || k.leaves == 0 || k.leaves >= 1<<63 {
 		r.fail("invalid stake commitment")
 	}
 	if r.err != nil {

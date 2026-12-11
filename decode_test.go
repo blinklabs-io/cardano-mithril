@@ -11,6 +11,8 @@ import (
 	"os"
 	"reflect"
 	"testing"
+
+	"github.com/fxamacker/cbor/v2"
 )
 
 type vector struct {
@@ -74,6 +76,33 @@ func TestWireCompatibility(t *testing.T) {
 		})
 	}
 }
+func TestAggregateKeyLeafCountBoundary(t *testing.T) {
+	for _, leaves := range []uint64{1<<63 - 1, 1 << 63, 1<<63 + 1} {
+		key := map[string]any{
+			"mt_commitment": map[string]any{"root": [32]byte{}, "nr_leaves": leaves, "hasher": nil},
+			"total_stake":   uint64(1),
+		}
+		jsonKey, err := json.Marshal(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cborKey, err := cbor.Marshal(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for format, data := range map[string][]byte{"JSON": jsonKey, "CBOR": append([]byte{1}, cborKey...)} {
+			decoded, err := DecodeAggregateVerificationKey(data)
+			if leaves == 1<<63-1 {
+				if err != nil || decoded == nil || decoded.leaves != leaves {
+					t.Errorf("%s: expected a key with %d leaves, got %v, %v", format, leaves, decoded, err)
+				}
+			} else if decoded != nil || !errors.Is(err, ErrEncoding) {
+				t.Errorf("%s: expected ErrEncoding for %d leaves, got %v, %v", format, leaves, decoded, err)
+			}
+		}
+	}
+}
+
 func TestDecodePolicy(t *testing.T) {
 	c := vectors(t)[0]
 	for _, b := range [][]byte{nil, {2, 0xa0}, append(unhex(t, c.KeyV1), 0), bytes.Repeat([]byte{' '}, MaxEncodedBytes+1),
