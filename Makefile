@@ -1,6 +1,8 @@
 .DEFAULT_GOAL := help
 
-tests: ## Run tests with coverage
+.PHONY: test help
+
+test: ## Run tests with coverage
 	go test -v -race -cover ./...
 
 help:
